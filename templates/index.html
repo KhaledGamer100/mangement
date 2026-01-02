@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>امتحان مبادئ إدارة الأعمال</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f4f9;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+        }
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 18px;
+            cursor: pointer;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .btn:hover {
+            background-color: #2980b9;
+        }
+        .question-card {
+            background: #ecf0f1;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+        .options label {
+            display: block;
+            margin: 10px 0;
+            cursor: pointer;
+            padding: 10px;
+            background: white;
+            border-radius: 5px;
+            transition: background 0.2s;
+        }
+        .options label:hover {
+            background: #e0e0e0;
+        }
+        .options input {
+            margin-left: 10px;
+        }
+        .essay-area {
+            width: 100%;
+            height: 100px;
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+        .result {
+            display: none;
+            margin-top: 20px;
+            padding: 20px;
+            background: #dff0d8;
+            color: #3c763d;
+            border-radius: 5px;
+            text-align: center;
+            font-size: 20px;
+        }
+        .hidden {
+            display: none;
+        }
+        .feedback {
+            margin-top: 10px;
+            font-weight: bold;
+        }
+        .correct { color: green; }
+        .wrong { color: red; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>امتحان تجريبي - مبادئ إدارة الأعمال</h1>
+    
+    <button class="btn" onclick="loadExam()">ابدأ امتحان جديد (توليد أسئلة)</button>
+
+    <div id="exam-container" class="hidden">
+        <form id="exam-form">
+            <!-- MC Question -->
+            <div class="question-card" id="mc-card">
+                <h3>س1: اختر الإجابة الصحيحة (اختيار من متعدد)</h3>
+                <p id="mc-text"></p>
+                <div class="options" id="mc-options">
+                    <!-- Options populated by JS -->
+                </div>
+                <div id="mc-feedback" class="feedback"></div>
+            </div>
+
+            <!-- TF Question -->
+            <div class="question-card" id="tf-card">
+                <h3>س2: صح أم خطأ</h3>
+                <p id="tf-text"></p>
+                <div class="options" id="tf-options">
+                    <label><input type="radio" name="tf" value="a"> صح</label>
+                    <label><input type="radio" name="tf" value="b"> خطأ</label>
+                </div>
+                <div id="tf-feedback" class="feedback"></div>
+            </div>
+
+            <!-- Essay Questions -->
+            <div class="question-card">
+                <h3>أسئلة مقالية (للتدريب)</h3>
+                <div id="essay-container">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <button type="button" class="btn" style="background-color: #27ae60;" onclick="submitExam()">تسحيح الامتحان</button>
+        </form>
+        
+        <div id="result-box" class="result"></div>
+    </div>
+</div>
+
+<script>
+    let currentExam = {};
+
+    async function loadExam() {
+        try {
+            const response = await fetch('/api/get-exam');
+            const data = await response.json();
+            currentExam = data;
+            renderExam(data);
+        } catch (error) {
+            alert('حدث خطأ أثناء تحميل الامتحان');
+            console.error(error);
+        }
+    }
+
+    function renderExam(data) {
+        document.getElementById('exam-container').classList.remove('hidden');
+        document.getElementById('result-box').style.display = 'none';
+        
+        // MC
+        document.getElementById('mc-text').textContent = data.mc.question;
+        const mcOptionsDiv = document.getElementById('mc-options');
+        mcOptionsDiv.innerHTML = '';
+        document.getElementById('mc-feedback').textContent = '';
+        
+        // Assuming options keys are a, b, c, d
+        for (const [key, val] of Object.entries(data.mc.options)) {
+            if (val) {
+                const label = document.createElement('label');
+                label.innerHTML = `<input type="radio" name="mc" value="${key}"> ${key}. ${val}`;
+                mcOptionsDiv.appendChild(label);
+            }
+        }
+
+        // TF
+        document.getElementById('tf-text').textContent = data.tf.question;
+        document.getElementById('tf-feedback').textContent = '';
+        // Reset TF selection
+        const tfRadios = document.getElementsByName('tf');
+        for(const r of tfRadios) r.checked = false;
+
+        // Essay
+        const essayDiv = document.getElementById('essay-container');
+        essayDiv.innerHTML = '';
+        data.essay.forEach((q, index) => {
+            const div = document.createElement('div');
+            div.innerHTML = `
+                <p><strong>س${index + 3}:</strong> ${q}</p>
+                <textarea class="essay-area" placeholder="اكتب إجابتك هنا..."></textarea>
+            `;
+            essayDiv.appendChild(div);
+        });
+    }
+
+    function submitExam() {
+        if (!currentExam.mc) return;
+
+        let score = 0;
+        let total = 2; // Only grading MC and TF
+
+        // Grade MC
+        const mcSelected = document.querySelector('input[name="mc"]:checked');
+        const mcFeedback = document.getElementById('mc-feedback');
+        if (mcSelected && mcSelected.value === currentExam.mc.answer) {
+            score++;
+            mcFeedback.innerHTML = '<span class="correct">إجابة صحيحة!</span>';
+        } else {
+            const correctAnswer = currentExam.mc.answer;
+            const correctText = currentExam.mc.options[correctAnswer];
+            mcFeedback.innerHTML = `<span class="wrong">إجابة خاطئة. الإجابة الصحيحة هي: ${correctAnswer}. ${correctText}</span>`;
+        }
+
+        // Grade TF
+        const tfSelected = document.querySelector('input[name="tf"]:checked');
+        const tfFeedback = document.getElementById('tf-feedback');
+        if (tfSelected && tfSelected.value === currentExam.tf.answer) {
+            score++;
+            tfFeedback.innerHTML = '<span class="correct">إجابة صحيحة!</span>';
+        } else {
+             const ansText = currentExam.tf.answer === 'a' ? 'صح' : 'خطأ';
+            tfFeedback.innerHTML = `<span class="wrong">إجابة خاطئة. الإجابة الصحيحة هي: ${ansText}</span>`;
+        }
+
+        const resultBox = document.getElementById('result-box');
+        resultBox.style.display = 'block';
+        resultBox.textContent = `نتيجتك في الأسئلة الموضوعية: ${score} من ${total}`;
+    }
+</script>
+
+</body>
+</html>
